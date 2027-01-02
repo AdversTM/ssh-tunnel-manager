@@ -21,6 +21,7 @@ export interface TunnelForm {
   targetHost: string;
   targetPort: string;
   autoConnect: boolean;
+  freeRemotePort: boolean;
   serverMode: ServerMode;
   serverDomain: string;
 }
@@ -61,6 +62,7 @@ export function toForm(t: Tunnel): TunnelForm {
     targetHost: t.forward.targetHost,
     targetPort: portToString(t.forward.targetPort),
     autoConnect: t.autoConnect,
+    freeRemotePort: t.freeRemotePort,
     serverMode: serverModeOf(t),
     serverDomain: t.server?.domain ?? '',
   };
@@ -100,6 +102,7 @@ export function applyForm(base: Tunnel, f: TunnelForm): Tunnel {
       targetPort: parsePort(f.targetPort) ?? 0,
     },
     autoConnect: f.autoConnect,
+    freeRemotePort: f.freeRemotePort,
     server: {
       ...base.server,
       mode: f.serverMode,

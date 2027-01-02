@@ -39,6 +39,7 @@ SSH Tunnel Manager runs your `-R` and `-L` tunnels in the background through `ss
   - Keepalives detect dead links.
   - After sleep, resume or a network change, active tunnels restart at once.
   - A wrong password stops the tunnel instead of hammering the server.
+  - Optionally, a dead session that still holds the remote port is closed on the server (root login only).
 - **Host key checks you can trust.**
   - An unknown key asks you to confirm its fingerprint.
   - A changed key blocks the tunnel and shows the old and new fingerprints side by side.
@@ -48,7 +49,7 @@ SSH Tunnel Manager runs your `-R` and `-L` tunnels in the background through `ss
 - **Notifications.** Windows toasts when tunnels drop or recover, grouped into one when several change at once.
 - **Starts with Windows**, with optional auto-connect per tunnel.
 - **Live logs.** Each tunnel has its own log with a verbose (`debug1`) toggle, and log files rotate on disk.
-- **Server setup generator.** For each tunnel it writes a reviewable bash script, an sshd drop-in that limits a dedicated user to that one forward, and a Caddy block for HTTPS. The app never changes your server itself. See [Server setup](docs/server-setup.md).
+- **Server setup generator.** For each tunnel it writes a reviewable bash script, an sshd drop-in that limits a dedicated user to that one forward, and a Caddy block for HTTPS. The app never changes your server's configuration itself. See [Server setup](docs/server-setup.md).
 
 ## Download
 

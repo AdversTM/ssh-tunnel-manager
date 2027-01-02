@@ -56,6 +56,8 @@ type Options struct {
 	OnLine      func(id string, l logs.Line)
 }
 
+const freePortTimeout = 30 * time.Second
+
 var backoffSteps = []time.Duration{1, 2, 4, 8, 16, 32, 60}
 
 // BackoffDelay returns the wait before reconnect attempt n (1-based):
@@ -266,6 +268,9 @@ func (s *Supervisor) run(r *runner) {
 			})
 			return
 		}
+		if res.kind == backend.KindRemotePortBusy && r.t.FreeRemotePort && s.freePort(r) {
+			continue
+		}
 		attempt++
 		d := s.o.Delay(attempt)
 		s.update(id, func(st *Status) {
@@ -358,6 +363,47 @@ func (s *Supervisor) attempt(r *runner, attempt *int) attemptResult {
 		res.detail = "connection closed"
 	}
 	return res
+}
+
+// freePort logs in once more to close a dead session that holds the tunnel's
+// remote port, and reports whether the port is free now. A stop request ends it
+// early; the caller's loop then handles the stop.
+func (s *Supervisor) freePort(r *runner) bool {
+	id := r.t.ID
+	note := func(text string) { s.o.OnLine(id, logs.Line{Time: time.Now(), Text: text}) }
+	be := backend.For(r.t.Backend)
+	o, cleanup, err := s.o.Prepare(r.t)
+	if err != nil {
+		note("free port: " + err.Error())
+		return false
+	}
+	defer cleanup()
+	cmd := be.Exec(r.t, o, backend.FreePortScript(r.t.Forward.BindPort))
+	p, err := s.o.Start(cmd.Exe, cmd.Args, cmd.Env)
+	if err != nil {
+		note("free port: " + err.Error())
+		return false
+	}
+	freed := false
+	timeout := time.After(freePortTimeout)
+	for {
+		select {
+		case l, ok := <-p.Lines():
+			if !ok {
+				<-p.Done()
+				return freed
+			}
+			s.o.OnLine(id, logs.Line{Time: time.Now(), Text: l, Debug: be.ClassifyLine(l).Debug})
+			freed = freed || l == backend.PortFreed
+		case <-timeout:
+			note("free port: timed out")
+			s.kill(id, p)
+			return false
+		case <-r.stop:
+			s.kill(id, p)
+			return false
+		}
+	}
 }
 
 func (s *Supervisor) kill(id string, p Process) {

@@ -1,6 +1,6 @@
 // Package serverkit generates the server-side setup for a tunnel: instructions,
 // an idempotent bash script (sshd modes) and a Caddy site block. The app only
-// shows/saves these; it never runs anything on the server.
+// shows/saves these; it never runs them on the server.
 package serverkit
 
 import (
@@ -197,6 +197,10 @@ func noneInstructions(t config.Tunnel, listen, target string) string {
 				"With the default (GatewayPorts no) sshd binds to 127.0.0.1 only. Switch to mode \"sshd\" to generate that setup.\n",
 				t.Forward.BindAddress)
 		}
+		b.WriteString("\nAfter a lost connection sshd can keep the old session, and its port, for hours, so the reconnect fails with \"port busy\". " +
+			"To drop dead sessions after ~45 s, add these lines at the top of /etc/ssh/sshd_config and reload sshd:\n\n" +
+			"ClientAliveInterval 15\nClientAliveCountMax 3\n\n" +
+			"If you log in as root, you can instead turn on \"Free the remote port if a dead session holds it\" in the tunnel form.\n")
 	} else {
 		fmt.Fprintf(&b, "This PC will listen on %s and forward connections to %s as reached from the server.\n", listen, target)
 	}

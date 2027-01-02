@@ -2,6 +2,7 @@ package backend
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,6 +84,18 @@ func TestPlinkCommand(t *testing.T) {
 				t.Fatalf("args\n got %q\nwant %q", got.Args, want)
 			}
 		})
+	}
+}
+
+func TestExecRunsScriptWithoutForward(t *testing.T) {
+	for _, b := range []Backend{OpenSSH{}, Plink{}} {
+		args := b.Exec(tunnel(config.BackendOpenSSH, config.AuthKey, config.ForwardRemote), opts, "echo hi").Args
+		if got := args[len(args)-2:]; !reflect.DeepEqual(got, []string{"vps", "echo hi"}) {
+			t.Errorf("%T: args end with %q", b, got)
+		}
+		if slices.Contains(args, "-N") || slices.Contains(args, "-R") {
+			t.Errorf("%T: exec must not open the forward: %q", b, args)
+		}
 	}
 }
 

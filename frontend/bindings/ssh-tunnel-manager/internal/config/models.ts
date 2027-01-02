@@ -94,6 +94,12 @@ export interface Tunnel {
     "auth": Auth;
     "forward": Forward;
     "autoConnect": boolean;
+
+    /**
+     * FreeRemotePort closes a dead SSH session on the server when it still
+     * holds the -R port. Needs a root login.
+     */
+    "freeRemotePort": boolean;
     "hostKey": HostKey;
     "server": Server;
 }

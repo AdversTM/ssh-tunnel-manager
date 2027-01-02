@@ -10,13 +10,24 @@ import (
 
 type Plink struct{}
 
-func (Plink) Command(t config.Tunnel, o Options) Command {
+func (b Plink) Command(t config.Tunnel, o Options) Command {
+	flag, spec := forwardSpec(t.Forward)
+	return Command{Exe: o.Exe, Args: append(b.loginArgs(t, o, "-N"), flag, spec, t.Host)}
+}
+
+func (b Plink) Exec(t config.Tunnel, o Options, script string) Command {
+	return Command{Exe: o.Exe, Args: append(b.loginArgs(t, o), t.Host, script)}
+}
+
+// loginArgs returns everything up to the host: mode flags, connection and auth options.
+func (Plink) loginArgs(t config.Tunnel, o Options, mode ...string) []string {
 	var args []string
 	if o.PlinkSession != "" {
 		args = append(args, "-load", o.PlinkSession)
 	}
-	args = append(args, "-ssh", "-batch", "-N", "-v",
-		"-P", strconv.Itoa(t.Port), "-l", t.User)
+	args = append(args, "-ssh", "-batch")
+	args = append(args, mode...)
+	args = append(args, "-v", "-P", strconv.Itoa(t.Port), "-l", t.User)
 	if t.HostKey.PlinkFingerprint != "" {
 		args = append(args, "-hostkey", t.HostKey.PlinkFingerprint)
 	}
@@ -28,9 +39,7 @@ func (Plink) Command(t config.Tunnel, o Options) Command {
 	case config.AuthPassword:
 		args = append(args, "-noagent", "-pwfile", o.PwFile)
 	}
-	flag, spec := forwardSpec(t.Forward)
-	args = append(args, flag, spec, t.Host)
-	return Command{Exe: o.Exe, Args: args}
+	return args
 }
 
 var (

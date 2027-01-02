@@ -176,9 +176,11 @@ def run_steps(page, refs, app):
     # 3. edit -> config updated
     row(page, "qa-ssh").get_by_test_id("tunnel-edit").click()
     page.get_by_test_id("form-name").fill("qa-ssh2")
+    page.get_by_test_id("form-free-remote-port").check()
     page.get_by_test_id("form-save").click()
     expect(row(page, "qa-ssh2")).to_be_visible()
-    step("edit -> config.json updated", [t["name"] for t in config()["tunnels"]] == ["qa-ssh2"])
+    step("edit -> config.json updated",
+         [(t["name"], t["freeRemotePort"]) for t in config()["tunnels"]] == [("qa-ssh2", True)])
 
     # 4. connect -> new host key dialog -> trust -> Up
     row(page, "qa-ssh2").get_by_test_id("tunnel-toggle").click()

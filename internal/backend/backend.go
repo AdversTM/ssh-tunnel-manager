@@ -84,7 +84,10 @@ type Command struct {
 }
 
 type Backend interface {
+	// Command opens the tunnel's forward.
 	Command(t config.Tunnel, o Options) Command
+	// Exec runs a shell script on the tunnel's server, without the forward.
+	Exec(t config.Tunnel, o Options, script string) Command
 	ClassifyLine(line string) LineInfo
 }
 

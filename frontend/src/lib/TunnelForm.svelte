@@ -325,6 +325,22 @@
         <input type="checkbox" data-testid="form-autoconnect" bind:checked={f.autoConnect} />
         <span>Auto-connect at startup</span>
       </label>
+      {#if f.forwardType === ForwardType.ForwardRemote}
+        <div class="field">
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="form-free-remote-port"
+              bind:checked={f.freeRemotePort}
+              aria-describedby={id('freeRemotePort-hint')}
+            />
+            <span>Free the remote port if a dead session holds it</span>
+          </label>
+          <p class="hint" id={id('freeRemotePort-hint')}>
+            Needs a root login. When the port is busy, closes the SSH session holding it on the server, but only if that session has been silent for 45 s.
+          </p>
+        </div>
+      {/if}
     </section>
 
     <section class="group">

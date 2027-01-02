@@ -1,6 +1,6 @@
 # Server setup
 
-SSH Tunnel Manager never connects to your server to change anything. For each tunnel it **generates** what the server needs; you review it and run it yourself.
+SSH Tunnel Manager never changes your server's configuration. For each tunnel it **generates** what the server needs; you review it and run it yourself. The one thing it can do on the server, and only if you turn it on, is [close a dead session](#dead-sessions-that-hold-the-port).
 
 Open it from the tunnel row: **Server setup** button. Choose the mode in the tunnel form (**Server setup** section).
 
@@ -51,11 +51,30 @@ sudo sshd -T -C user=tunnel,host=x,addr=127.0.0.1 | grep -Ei 'permitlisten|allow
 
 For `sshd+caddy`, point the domain's DNS A/AAAA records at the server and open ports 80 and 443. Caddy obtains the certificate itself.
 
+## Dead sessions that hold the port
+
+When your connection drops, the server is not told. By default sshd keeps the old session, and the `-R` port it listens on, for hours, and the reconnect fails with "port busy". The `sshd` modes solve this with `ClientAlive*`. In mode `none` you have two options.
+
+**Let sshd drop dead sessions (works for any user).** Add these lines at the top of `/etc/ssh/sshd_config`, then run `sshd -t && systemctl reload ssh` (`sshd` instead of `ssh` on RHEL-like systems). They apply to every new SSH session on the server:
+
+```
+ClientAliveInterval 15
+ClientAliveCountMax 3
+```
+
+**Let the app close the dead session (root login only).** Turn on **Free the remote port if a dead session holds it** in the tunnel form. When the port is busy, the app logs in once more with the same credentials and runs a short script that:
+
+- finds the process listening on the port with `ss` (package `iproute2`);
+- kills it only if it is an sshd session whose client has sent nothing for 45 s. This app's clients send a keepalive every 20 s, so a tunnel that is up on another PC is left alone. An idle session from another client without keepalives counts as dead;
+- leaves other programs alone, and writes what it did to the tunnel's log.
+
+If the app reconnects before the 45 s have passed, it keeps retrying as usual.
+
 ## Troubleshooting
 
 | Symptom in the app | Cause / fix |
 |---|---|
-| `remote port forwarding failed for listen port …` ("port busy") | The port is outside `PermitListen`; run the script generated for this tunnel. Or an old session still holds the port: it frees within ~45 s with the script's `ClientAlive*` settings. Or another process uses it: check with `ss -ltnp`. |
+| `remote port forwarding failed for listen port …` ("port busy") | The port is outside `PermitListen`; run the script generated for this tunnel. Or an old session still holds the port: see [Dead sessions that hold the port](#dead-sessions-that-hold-the-port). Or another process uses it: check with `ss -ltnp`. |
 | Public bind `0.0.0.0` but the port only listens on `127.0.0.1` | `GatewayPorts` is not `clientspecified` for the user; use mode `sshd`. |
 | `Permission denied (publickey)` | The key was not added: check `~<user>/.ssh/authorized_keys` (mode 600, owned by the user; `.ssh` mode 700). Or sshd's `AllowUsers`/`AllowGroups` exclude the user. |
 | Script stops with `sshd -t rejected the new config` | OpenSSH older than 7.8 (no `PermitListen`), or an error elsewhere in your sshd config; run `sudo sshd -t` to see it. |

@@ -16,7 +16,7 @@ SSH Tunnel Manager is tested in four layers. Each one runs against real `ssh.exe
 # 1. test client keys (OpenSSH + PuTTY .ppk, with and without passphrase) -> test/keys (gitignored)
 ./test/sshd/gen-keys.ps1
 
-# 2. throwaway sshd on 127.0.0.1:2222 with users pwuser/testpass and keyuser (key auth)
+# 2. throwaway sshd on 127.0.0.1:2222 with users pwuser/testpass, keyuser and root (key auth)
 docker compose -f test/sshd/compose.yaml up -d --build
 
 # 3. clean Debian + OpenSSH image for the server setup script tests
@@ -71,6 +71,7 @@ The `AC-n` labels in tests and scripts refer to this list.
 | AC-11 | Autostart on writes the `HKCU\…\Run` value; off removes it. Auto-connect tunnels start after sign-in. | `qa_system.py`, [qa-tray.md](qa-tray.md) |
 | AC-12 | After sleep/wake, active tunnels restart. | manager `TestRestartActiveAfterResume`, [qa-tray.md](qa-tray.md) |
 | AC-13 | A corrupt config file leads to a start with an error message and a backup of the file, with no crash. | config and manager unit tests |
+| AC-14 | With "Free the remote port" on, a dead SSH session holding the port is closed and the tunnel comes up. A live session or another program is left alone. | `TestIntegrationFreeRemotePort` |
 
 ## Server setup scripts
 

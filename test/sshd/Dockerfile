@@ -1,6 +1,6 @@
 FROM alpine:3.20
 
-RUN apk add --no-cache openssh-server socat \
+RUN apk add --no-cache openssh-server openssh-client iproute2 socat \
  && adduser -D -s /bin/sh pwuser \
  && echo 'pwuser:testpass' | chpasswd \
  && adduser -D -s /bin/sh keyuser \

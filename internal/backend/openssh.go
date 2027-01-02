@@ -17,7 +17,17 @@ func sshPath(p string) string {
 	return `"` + filepath.ToSlash(p) + `"`
 }
 
-func (OpenSSH) Command(t config.Tunnel, o Options) Command {
+func (b OpenSSH) Command(t config.Tunnel, o Options) Command {
+	flag, spec := forwardSpec(t.Forward)
+	return Command{Exe: o.Exe, Args: append(b.loginArgs(t, o, "-N"), flag, spec, t.Host), Env: o.AskpassEnv}
+}
+
+func (b OpenSSH) Exec(t config.Tunnel, o Options, script string) Command {
+	return Command{Exe: o.Exe, Args: append(b.loginArgs(t, o), t.Host, script), Env: o.AskpassEnv}
+}
+
+// loginArgs returns everything up to the host: mode flags, connection and auth options.
+func (OpenSSH) loginArgs(t config.Tunnel, o Options, mode ...string) []string {
 	strict := o.StrictHostKeyCheck
 	if strict == "" {
 		strict = "yes"
@@ -26,18 +36,19 @@ func (OpenSSH) Command(t config.Tunnel, o Options) Command {
 	if len(o.AskpassEnv) > 0 {
 		batch = "no"
 	}
-	args := []string{
-		"-F", "NUL", "-N", "-T", "-v",
+	args := append([]string{"-F", "NUL"}, mode...)
+	args = append(args,
+		"-T", "-v",
 		"-p", strconv.Itoa(t.Port), "-l", t.User,
 		"-o", "ExitOnForwardFailure=yes",
 		"-o", "ConnectTimeout=10",
-		"-o", "ServerAliveInterval=" + strconv.Itoa(o.ServerAliveInterval),
-		"-o", "ServerAliveCountMax=" + strconv.Itoa(o.ServerAliveCountMax),
-		"-o", "StrictHostKeyChecking=" + strict,
-		"-o", "UserKnownHostsFile=" + sshPath(o.KnownHostsFile),
+		"-o", "ServerAliveInterval="+strconv.Itoa(o.ServerAliveInterval),
+		"-o", "ServerAliveCountMax="+strconv.Itoa(o.ServerAliveCountMax),
+		"-o", "StrictHostKeyChecking="+strict,
+		"-o", "UserKnownHostsFile="+sshPath(o.KnownHostsFile),
 		"-o", "NumberOfPasswordPrompts=1",
-		"-o", "BatchMode=" + batch,
-	}
+		"-o", "BatchMode="+batch,
+	)
 	switch t.Auth.Method {
 	case config.AuthKey:
 		args = append(args,
@@ -55,9 +66,7 @@ func (OpenSSH) Command(t config.Tunnel, o Options) Command {
 			"-o", "PreferredAuthentications=password,keyboard-interactive",
 			"-o", "PubkeyAuthentication=no")
 	}
-	flag, spec := forwardSpec(t.Forward)
-	args = append(args, flag, spec, t.Host)
-	return Command{Exe: o.Exe, Args: args, Env: o.AskpassEnv}
+	return args
 }
 
 var sha256Line = regexp.MustCompile(`^SHA256:([A-Za-z0-9+/=]+)\.?$`)

@@ -5,6 +5,13 @@ The server will listen on 0.0.0.0:8080 and forward connections to 127.0.0.1:3000
 
 Warning: bind address 0.0.0.0 needs "GatewayPorts clientspecified" on the server. With the default (GatewayPorts no) sshd binds to 127.0.0.1 only. Switch to mode "sshd" to generate that setup.
 
+After a lost connection sshd can keep the old session, and its port, for hours, so the reconnect fails with "port busy". To drop dead sessions after ~45 s, add these lines at the top of /etc/ssh/sshd_config and reload sshd:
+
+ClientAliveInterval 15
+ClientAliveCountMax 3
+
+If you log in as root, you can instead turn on "Free the remote port if a dead session holds it" in the tunnel form.
+
 Requirements: user "tunnel" can log in with the configured key authentication and AllowTcpForwarding is not disabled for it.
 == script 
 == caddyfile

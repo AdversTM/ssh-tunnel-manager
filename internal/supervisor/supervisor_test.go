@@ -240,6 +240,40 @@ func TestPlinkRefusedForwardKillsProcess(t *testing.T) {
 	s.StopAll()
 }
 
+func TestFreeRemotePort(t *testing.T) {
+	const busy = "Error: remote port forwarding failed for listen port 18080"
+	cases := []struct {
+		name    string
+		enabled bool
+		scripts []script
+		want    State
+		starts  int
+	}{
+		{"off: backs off", false, []script{{lines: []string{busy}, exit: true}}, Backoff, 1},
+		{"freed: reconnects without delay", true, []script{
+			{lines: []string{busy}, exit: true}, {lines: []string{backend.PortFreed}, exit: true}, {lines: []string{sshUp}}}, Up, 3},
+		{"not freed: backs off", true, []script{
+			{lines: []string{busy}, exit: true}, {lines: []string{"free port: needs a root login"}, exit: true}}, Backoff, 2},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fake{scripts: c.scripts}
+			s := newSup(f, time.Hour, time.Hour)
+			tn := tun(config.BackendOpenSSH)
+			tn.FreeRemotePort = c.enabled
+			s.Start(tn)
+			waitState(t, s, c.want)
+			if n := f.starts(); n != c.starts {
+				t.Errorf("starts=%d want %d", n, c.starts)
+			}
+			s.StopAll()
+			if got := int(f.cleanups.Load()); got != c.starts {
+				t.Errorf("cleanups=%d want %d", got, c.starts)
+			}
+		})
+	}
+}
+
 func TestRestartReconnectsImmediately(t *testing.T) {
 	f := &fake{scripts: []script{{lines: []string{sshUp}}, {lines: []string{sshUp}}}}
 	s := newSup(f, time.Hour, time.Hour)

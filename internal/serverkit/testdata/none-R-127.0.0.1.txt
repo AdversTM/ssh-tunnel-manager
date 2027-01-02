@@ -3,6 +3,13 @@ Mode: none - nothing is changed on vps.example.com.
 
 The server will listen on 127.0.0.1:8080 and forward connections to 127.0.0.1:3000 as reached from this PC.
 
+After a lost connection sshd can keep the old session, and its port, for hours, so the reconnect fails with "port busy". To drop dead sessions after ~45 s, add these lines at the top of /etc/ssh/sshd_config and reload sshd:
+
+ClientAliveInterval 15
+ClientAliveCountMax 3
+
+If you log in as root, you can instead turn on "Free the remote port if a dead session holds it" in the tunnel form.
+
 Requirements: user "tunnel" can log in with the configured key authentication and AllowTcpForwarding is not disabled for it.
 == script 
 == caddyfile

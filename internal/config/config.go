@@ -84,8 +84,11 @@ type Tunnel struct {
 	Auth        Auth    `json:"auth"`
 	Forward     Forward `json:"forward"`
 	AutoConnect bool    `json:"autoConnect"`
-	HostKey     HostKey `json:"hostKey"`
-	Server      Server  `json:"server"`
+	// FreeRemotePort closes a dead SSH session on the server when it still
+	// holds the -R port. Needs a root login.
+	FreeRemotePort bool    `json:"freeRemotePort"`
+	HostKey        HostKey `json:"hostKey"`
+	Server         Server  `json:"server"`
 }
 
 type Settings struct {

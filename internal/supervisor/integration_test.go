@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -274,6 +275,63 @@ func TestIntegrationRemotePortBusy(t *testing.T) {
 			waitFor(t, s, 15*time.Second, "up after port freed", state(Up))
 		})
 	}
+}
+
+func (e *env) logged(text string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.ContainsFunc(e.lines, func(l string) bool { return strings.Contains(l, text) })
+}
+
+// AC-14: with FreeRemotePort, a live session or another program keeps the port;
+// a session whose client went silent is closed and the tunnel comes up.
+func TestIntegrationFreeRemotePort(t *testing.T) {
+	for i, b := range backends {
+		t.Run(string(b), func(t *testing.T) {
+			e := setup(t)
+			remote := 18150 + i
+			forward := fmt.Sprintf("127.0.0.1:%d:127.0.0.1:9", remote)
+			signal := func(sig string) {
+				dockerExec(t, "sh", "-c", fmt.Sprintf("pkill -%s -f '[1]27.0.0.1:%d:127.0.0.1:9'; true", sig, remote))
+			}
+			dockerExec(t, "install", "-m", "600", "/keys/client_test", "/tmp/holder_key")
+			run(t, "docker", "exec", "-d", container, "ssh", "-i", "/tmp/holder_key", "-N", "-o", "StrictHostKeyChecking=no",
+				"-o", "UserKnownHostsFile=/dev/null", "-o", "ServerAliveInterval=5", "-R", forward, "root@127.0.0.1")
+			defer signal("KILL")
+			dockerExec(t, "sh", "-c", fmt.Sprintf("for i in $(seq 50); do ss -ltn | grep -q ':%d ' && exit 0; sleep 0.1; done; exit 1", remote))
+
+			s := e.sup(func(int) time.Duration { return 2 * time.Second })
+			defer s.StopAll()
+			tn := e.tunnel(b, "root", config.ForwardRemote, remote, localHTTP(t, "x"))
+			tn.FreeRemotePort = true
+			s.Start(tn)
+			waitFor(t, s, 20*time.Second, "live session left alone", func(st Status) bool {
+				return st.State == Backoff && e.logged("is used by a live SSH session")
+			})
+
+			signal("STOP")
+			waitFor(t, s, 90*time.Second, "up after closing the dead session", state(Up))
+			if !e.logged("closing dead SSH session") {
+				t.Fatal("dead session was not closed by the script")
+			}
+		})
+	}
+	t.Run("other program", func(t *testing.T) {
+		e := setup(t)
+		dockerExec(t, "sh", "-c", "socat TCP-LISTEN:18152,bind=127.0.0.1,fork,reuseaddr SYSTEM:'echo busy' >/dev/null 2>&1 &")
+		defer dockerExec(t, "sh", "-c", "pkill -f '[T]CP-LISTEN:18152,'; true")
+		dockerExec(t, "sh", "-c", "for i in $(seq 50); do ss -ltn | grep -q ':18152 ' && exit 0; sleep 0.1; done; exit 1")
+		s := e.sup(func(int) time.Duration { return time.Hour })
+		defer s.StopAll()
+		tn := e.tunnel(config.BackendOpenSSH, "root", config.ForwardRemote, 18152, 9)
+		tn.FreeRemotePort = true
+		s.Start(tn)
+		waitFor(t, s, 20*time.Second, "backoff", state(Backoff))
+		if !e.logged("is used by socat") {
+			t.Fatal("script did not report the program holding the port")
+		}
+		dockerExec(t, "pgrep", "-f", "[T]CP-LISTEN:18152,")
+	})
 }
 
 // AC-7: rejected auth -> error, no retry.
